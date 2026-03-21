@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "245840153136",
+    "project_id": "vehicle-wash-app-93afa",
+    "storage_bucket": "vehicle-wash-app-93afa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:245840153136:android:9d8686af6e159b7556bbf5",
+        "android_client_info": {
+          "package_name": "com.example.vehicle_wash_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCa1gNSmjmHX96XFgbQuA2Gv_ZWEE2t4rQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:245840153136:android:8fc92e6c115fc06156bbf5",
+        "android_client_info": {
+          "package_name": "com.example.wash_factory_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCa1gNSmjmHX96XFgbQuA2Gv_ZWEE2t4rQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
