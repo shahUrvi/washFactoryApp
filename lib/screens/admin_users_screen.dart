@@ -6,16 +6,17 @@ class AdminUsersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
+
+      backgroundColor: Colors.grey[100],
 
       appBar: AppBar(
         title: const Text("Users"),
-        backgroundColor: Colors.orange,
+        backgroundColor: const Color(0xFF6D4C41),
+        elevation: 1,
       ),
 
       body: StreamBuilder(
-
         stream: FirebaseFirestore.instance
             .collection("users")
             .snapshots(),
@@ -30,24 +31,53 @@ class AdminUsersScreen extends StatelessWidget {
 
           var docs = snapshot.data!.docs;
 
-          return ListView.builder(
+          // ===== EMPTY STATE =====
 
+          if (docs.isEmpty) {
+            return Center(
+              child: Text(
+                "No Users Found",
+                style: TextStyle(
+                  fontSize: 18,
+                  color: Colors.grey,
+                ),
+              ),
+            );
+          }
+
+          return ListView.builder(
             itemCount: docs.length,
 
             itemBuilder: (context, index) {
 
-              var user = docs[index];
+              var userDoc = docs[index];
+              var user = userDoc.data() as Map<String, dynamic>;
+
+              String phone = user["phone"]?.toString() ?? "No Phone";
+              String name = user["name"]?.toString() ?? "No Name";
+              bool verified = user["verified"] == true;
 
               return Card(
-
+                color: Colors.white,
+                elevation: 3,
                 margin: const EdgeInsets.all(10),
+
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
 
                 child: ListTile(
 
-                  title: Text(user["phone"]),
-                  subtitle: Text(user["name"]),
+                  title: Text(
+                    phone,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
 
-                  trailing: user["verified"] == true
+                  subtitle: Text(name),
+
+                  trailing: verified
                       ? const Text(
                     "Verified",
                     style: TextStyle(
@@ -56,18 +86,17 @@ class AdminUsersScreen extends StatelessWidget {
                     ),
                   )
                       : ElevatedButton(
-
-                    onPressed: () {
-
-                      FirebaseFirestore.instance
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xFF6D4C41),
+                    ),
+                    onPressed: () async {
+                      await FirebaseFirestore.instance
                           .collection("users")
-                          .doc(user.id)
+                          .doc(userDoc.id)
                           .update({
                         "verified": true,
                       });
-
                     },
-
                     child: const Text("Verify"),
                   ),
                 ),

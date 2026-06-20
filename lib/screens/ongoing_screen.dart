@@ -6,19 +6,40 @@ import '../utils/session.dart';
 class OngoingScreen extends StatelessWidget {
   const OngoingScreen({super.key});
 
+  // ================= COLOR =================
+
   Color getColor(String status) {
+    switch (status) {
+      case "pending":
+        return Colors.orange;
 
-    if (status == "pending") return Colors.orange;
-    if (status == "accepted") return Colors.blue;
-    if (status == "changed") return Colors.purple;
+      case "approved":
+      case "accepted":
+        return Colors.blue;
 
-    return Colors.grey;
+      case "changed":
+        return Colors.purple;
+
+      case "waiting":
+        return Colors.black54;
+
+      default:
+        return Colors.grey;
+    }
+  }
+
+  bool isActive(String status) {
+    return status == "pending" ||
+        status == "approved" ||
+        status == "accepted" ||
+        status == "changed" ||
+        status == "waiting";
   }
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F5F7),
 
       appBar: AppBar(
         title: const Text("Ongoing Services"),
@@ -26,15 +47,19 @@ class OngoingScreen extends StatelessWidget {
       ),
 
       body: StreamBuilder(
-
         stream: FirebaseFirestore.instance
             .collection("bookings")
-            .where("phone", isEqualTo: Session.phone)
-            .orderBy("time", descending: true)
+            .where(
+          "phone",
+          isEqualTo: Session.phone,
+        )
+            .orderBy(
+          "time",
+          descending: true,
+        )
             .snapshots(),
 
         builder: (context, snapshot) {
-
           if (!snapshot.hasData) {
             return const Center(
               child: CircularProgressIndicator(),
@@ -43,144 +68,237 @@ class OngoingScreen extends StatelessWidget {
 
           var docs = snapshot.data!.docs;
 
-          if (docs.isEmpty) {
+          List active = docs.where((d) {
+            String status = d["status"] ?? "";
+            return isActive(status);
+          }).toList();
+
+          if (active.isEmpty) {
             return const Center(
-              child: Text("No ongoing services"),
+              child: Column(
+                mainAxisAlignment:
+                MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.build_circle,
+                    size: 60,
+                    color: Colors.grey,
+                  ),
+                  SizedBox(height: 10),
+                  Text(
+                    "No ongoing services",
+                    style:
+                    TextStyle(fontSize: 16),
+                  ),
+                ],
+              ),
             );
           }
 
           return ListView.builder(
+            padding:
+            const EdgeInsets.all(12),
+            itemCount: active.length,
+            itemBuilder:
+                (context, index) {
 
-            itemCount: docs.length,
+              var data =
+              active[index].data();
 
-            itemBuilder: (context, index) {
+              String status =
+                  data["status"] ?? "";
 
-              var doc = docs[index];
-              var data = doc.data();
+              String message =
+                  data["message"] ?? "";
 
-              String status = data["status"] ?? "";
-              String message = data["message"] ?? "";
+              String before =
+                  data["beforeImage"] ?? "";
 
-              /// show only active bookings
+              String after =
+                  data["afterImage"] ?? "";
 
-              if (status != "pending" &&
-                  status != "accepted" &&
-                  status != "changed") {
-                return const SizedBox();
-              }
+              return Container(
+                margin:
+                const EdgeInsets.only(
+                    bottom: 12),
+                padding:
+                const EdgeInsets.all(12),
 
-              return Card(
-
-                margin: const EdgeInsets.all(10),
-
-                shape: RoundedRectangleBorder(
+                decoration: BoxDecoration(
+                  color: Colors.white,
                   borderRadius:
-                  BorderRadius.circular(10),
+                  BorderRadius.circular(
+                      12),
+                  boxShadow: const [
+                    BoxShadow(
+                      blurRadius: 8,
+                      color:
+                      Colors.black12,
+                    )
+                  ],
                 ),
 
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment:
+                  CrossAxisAlignment
+                      .start,
+                  children: [
 
-                  child: Column(
+                    /// VEHICLE
 
-                    crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                    Text(
+                      data["vehicleNumber"] ??
+                          "",
+                      style:
+                      const TextStyle(
+                        fontWeight:
+                        FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
 
-                    children: [
+                    const SizedBox(
+                        height: 6),
 
-                      /// VEHICLE
+                    Text(
+                        "Service: ${data["service"] ?? ""}"),
 
-                      Text(
-                        data["vehicleNumber"] ?? "",
-                        style: const TextStyle(
+                    Text(
+                        "Price: ₹${data["price"] ?? ""}"),
+
+                    Text(
+                        "Date: ${data["date"] ?? ""}"),
+
+                    Text(
+                        "Slot: ${data["slot"] ?? ""}"),
+
+                    const SizedBox(
+                        height: 6),
+
+                    /// STATUS
+
+                    Container(
+                      padding:
+                      const EdgeInsets
+                          .symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration:
+                      BoxDecoration(
+                        color:
+                        getColor(
+                            status),
+                        borderRadius:
+                        BorderRadius
+                            .circular(
+                            20),
+                      ),
+                      child: Text(
+                        status
+                            .toUpperCase(),
+                        style:
+                        const TextStyle(
+                          color:
+                          Colors.white,
                           fontWeight:
-                          FontWeight.bold,
-                          fontSize: 16,
+                          FontWeight
+                              .bold,
+                          fontSize: 12,
                         ),
                       ),
+                    ),
 
-                      const SizedBox(height: 5),
+                    const SizedBox(
+                        height: 8),
 
-                      /// DETAILS
+                    /// BEFORE / AFTER IMAGE
 
-                      Text(
-                          "Service: ${data["service"] ?? ""}"),
+                    if (before.isNotEmpty ||
+                        after.isNotEmpty)
 
-                      Text(
-                          "Price: ₹${data["price"] ?? ""}"),
+                      Row(
+                        children: [
 
-                      Text(
-                          "Date: ${data["date"] ?? ""}"),
+                          if (before
+                              .isNotEmpty)
+                            Expanded(
+                              child:
+                              Column(
+                                children: [
+                                  const Text(
+                                      "Before"),
+                                  Image.network(
+                                    before,
+                                    height:
+                                    120,
+                                    fit: BoxFit
+                                        .cover,
+                                  ),
+                                ],
+                              ),
+                            ),
 
-                      Text(
-                          "Slot: ${data["slot"] ?? ""}"),
+                          if (after
+                              .isNotEmpty)
+                            Expanded(
+                              child:
+                              Column(
+                                children: [
+                                  const Text(
+                                      "After"),
+                                  Image.network(
+                                    after,
+                                    height:
+                                    120,
+                                    fit: BoxFit
+                                        .cover,
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
 
-                      const SizedBox(height: 6),
+                    const SizedBox(
+                        height: 8),
 
-                      /// STATUS
+                    /// MESSAGE
+
+                    if (message
+                        .isNotEmpty)
 
                       Container(
-
+                        width:
+                        double.infinity,
                         padding:
-                        const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4),
-
-                        decoration: BoxDecoration(
-                          color: getColor(status),
+                        const EdgeInsets
+                            .all(8),
+                        decoration:
+                        BoxDecoration(
+                          color: Colors
+                              .grey
+                              .shade200,
                           borderRadius:
-                          BorderRadius.circular(6),
+                          BorderRadius
+                              .circular(
+                              8),
                         ),
-
                         child: Text(
-                          status,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          message,
+                          style:
+                          const TextStyle(
+                            fontSize: 13,
                           ),
                         ),
-
                       ),
-
-                      const SizedBox(height: 6),
-
-                      /// MESSAGE
-
-                      if (message.isNotEmpty)
-
-                        Container(
-
-                          width: double.infinity,
-
-                          padding:
-                          const EdgeInsets.all(8),
-
-                          decoration: BoxDecoration(
-                            color: Colors.black12,
-                            borderRadius:
-                            BorderRadius.circular(6),
-                          ),
-
-                          child: Text(
-                            message,
-                            style:
-                            const TextStyle(
-                              fontSize: 13,
-                            ),
-                          ),
-
-                        ),
-
-                    ],
-                  ),
+                  ],
                 ),
               );
-
             },
           );
-
         },
       ),
-
     );
   }
 }

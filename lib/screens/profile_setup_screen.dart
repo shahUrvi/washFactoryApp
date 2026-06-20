@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/session.dart';
 import 'home_screen.dart';
@@ -8,10 +9,12 @@ class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({super.key});
 
   @override
-  State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
+  State<ProfileSetupScreen> createState() =>
+      _ProfileSetupScreenState();
 }
 
-class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
+class _ProfileSetupScreenState
+    extends State<ProfileSetupScreen> {
 
   final name = TextEditingController();
   final phone = TextEditingController();
@@ -23,17 +26,26 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final vehicleModel = TextEditingController();
   final vehicleNumber = TextEditingController();
 
-  final notes = TextEditingController();
-
   String vehicleType = "Car";
+
+  bool loading = false;
+
+  List<String> models = [];
 
   @override
   void initState() {
     super.initState();
+
     phone.text = Session.phone;
+
+    insertDefaultModels();
+    loadModels();
+    loadUserData();   // ✅ NEW
   }
 
-  Future<void> saveProfile() async {
+  // ================= LOAD USER DATA =================
+
+  Future<void> loadUserData() async {
 
     var data = await FirebaseFirestore.instance
         .collection("users")
@@ -42,252 +54,429 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
     if (data.docs.isNotEmpty) {
 
-      var id = data.docs.first.id;
+      var user = data.docs.first.data();
 
+      name.text = user["name"] ?? "";
+      email.text = user["email"] ?? "";
+      city.text = user["city"] ?? "";
+    }
+  }
+
+  // ================= INSERT DEFAULT MODELS =================
+
+  Future<void> insertDefaultModels() async {
+
+    var col =
+    FirebaseFirestore.instance
+        .collection("vehicle_models");
+
+    var data = await col.get();
+
+    if (data.docs.isNotEmpty) return;
+
+    List<Map<String, String>> list = [
+
+      {"category": "Car", "model": "Swift"},
+      {"category": "Car", "model": "WagonR"},
+      {"category": "Car", "model": "i20"},
+      {"category": "Car", "model": "Baleno"},
+
+      {"category": "2W", "model": "Splendor"},
+      {"category": "2W", "model": "Activa"},
+      {"category": "2W", "model": "Jupiter"},
+
+      {"category": "3W", "model": "Auto"},
+      {"category": "Bus", "model": "MiniBus"},
+
+    ];
+
+    for (var v in list) {
+      await col.add(v);
+    }
+  }
+
+  // ================= LOAD MODELS =================
+
+  Future<void> loadModels() async {
+
+    var data = await FirebaseFirestore
+        .instance
+        .collection("vehicle_models")
+        .where(
+      "category",
+      isEqualTo: vehicleType,
+    )
+        .get();
+
+    models = data.docs
+        .map((e) => e["model"].toString())
+        .toList();
+
+    if (mounted) setState(() {});
+  }
+
+  // ================= SAVE PROFILE =================
+
+  Future<void> saveProfile() async {
+
+    if (loading) return;
+
+    if (name.text.trim().isEmpty ||
+        city.text.trim().isEmpty) {
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(
+        const SnackBar(
+          content: Text("Fill required fields"),
+        ),
+      );
+
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+
+      var data =
       await FirebaseFirestore.instance
           .collection("users")
-          .doc(id)
-          .update({
+          .where(
+        "phone",
+        isEqualTo: Session.phone,
+      )
+          .get();
 
-        "name": name.text,
-        "email": email.text,
-        "city": city.text,
-        "state": state.text,
-        "profileDone": true,
+      if (data.docs.isNotEmpty) {
 
-      });
+        var id = data.docs.first.id;
 
-      if (vehicleNumber.text.isNotEmpty) {
+        await FirebaseFirestore.instance
+            .collection("users")
+            .doc(id)
+            .update({
+
+          "name": name.text.trim(),
+          "email": email.text.trim(),
+          "city": city.text.trim(),
+          "state": state.text.trim(),
+          "profileDone": true,
+
+        });
+      }
+
+      // SAVE VEHICLE
+
+      if (vehicleNumber.text.trim().isNotEmpty) {
 
         await FirebaseFirestore.instance
             .collection("vehicles")
             .add({
 
           "phone": Session.phone,
-          "vehicleType": vehicleType,
-          "vehicleModel": vehicleModel.text,
-          "vehicleNumber": vehicleNumber.text,
+          "category": vehicleType,
+          "model": vehicleModel.text.trim(),
+          "vehicleNumber":
+          vehicleNumber.text.trim(),
           "createdAt": Timestamp.now(),
 
         });
+      }
 
+      Session.name = name.text.trim();
+      Session.profileDone = true;
+
+      SharedPreferences prefs =
+      await SharedPreferences.getInstance();
+
+      await prefs.setString(
+          "phone", Session.phone);
+
+      await prefs.setString(
+          "role", Session.role);
+
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+          const HomeScreen(),
+        ),
+      );
+
+    } catch (e) {
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(
+        const SnackBar(
+          content: Text("Error saving profile"),
+        ),
+      );
+
+    } finally {
+
+      if (mounted) {
+        setState(() => loading = false);
       }
     }
-
-    Session.name = name.text;
-    Session.profileDone = true;
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const HomeScreen(),
-      ),
-    );
   }
 
-  /// 🔥 COMMON INPUT STYLE
-  InputDecoration inputDecoration(String label, IconData icon) {
+  // ================= INPUT =================
+
+  InputDecoration input(
+      String label,
+      IconData icon) {
+
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, color: Colors.orange),
+      prefixIcon: Icon(icon),
       filled: true,
-      fillColor: Colors.grey.shade100,
+      fillColor: const Color(0xFFF9FAFB),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
+        borderRadius:
+        BorderRadius.circular(12),
       ),
     );
   }
+
+  // ================= UI =================
 
   @override
   Widget build(BuildContext context) {
 
     return Scaffold(
 
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFFF9800), Color(0xFFF57C00)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
+      backgroundColor:
+      const Color(0xFFFFEDD5),
 
-        child: SafeArea(
+      body: SafeArea(
 
-          child: SingleChildScrollView(
+        child: Column(
 
-            child: Padding(
-              padding: const EdgeInsets.all(20),
+          children: [
 
-              child: Column(
-
+            Container(
+              width: double.infinity,
+              padding:
+              const EdgeInsets.only(
+                top: 40,
+                bottom: 25,
+              ),
+              decoration:
+              const BoxDecoration(
+                color:
+                Color(0xFFF97316),
+                borderRadius:
+                BorderRadius.only(
+                  bottomLeft:
+                  Radius.circular(30),
+                  bottomRight:
+                  Radius.circular(30),
+                ),
+              ),
+              child: const Column(
                 children: [
 
-                  /// 🔥 HEADER
-                  const Text(
-                    "Complete Your Profile",
+                  Text(
+                    "Complete Profile",
                     style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
                       color: Colors.white,
+                      fontSize: 24,
+                      fontWeight:
+                      FontWeight.bold,
                     ),
                   ),
 
-                  const SizedBox(height: 5),
+                  SizedBox(height: 5),
 
-                  const Text(
-                    "Just a few details to get started",
-                    style: TextStyle(color: Colors.white70),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  /// 🔥 MAIN CARD
-                  Container(
-
-                    padding: const EdgeInsets.all(20),
-
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.15),
-                          blurRadius: 15,
-                          offset: const Offset(0, 8),
-                        )
-                      ],
-                    ),
-
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-
-                        /// 🔥 PERSONAL SECTION
-                        const Text(
-                          "Personal Details",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.orange,
-                          ),
-                        ),
-
-                        const SizedBox(height: 15),
-
-                        TextField(
-                          controller: name,
-                          decoration: inputDecoration("Full Name", Icons.person),
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        TextField(
-                          controller: phone,
-                          enabled: false,
-                          decoration: inputDecoration("Phone Number", Icons.phone),
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        TextField(
-                          controller: email,
-                          decoration: inputDecoration("Email (optional)", Icons.email),
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        TextField(
-                          controller: city,
-                          decoration: inputDecoration("City", Icons.location_city),
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        TextField(
-                          controller: state,
-                          decoration: inputDecoration("State", Icons.map),
-                        ),
-
-                        const SizedBox(height: 20),
-
-                        /// 🔥 VEHICLE SECTION
-                        const Text(
-                          "Vehicle Details",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.orange,
-                          ),
-                        ),
-
-                        const SizedBox(height: 15),
-
-                        DropdownButtonFormField(
-                          value: vehicleType,
-                          decoration: inputDecoration("Vehicle Type", Icons.directions_car),
-                          items: const [
-                            DropdownMenuItem(value: "Car", child: Text("Car")),
-                            DropdownMenuItem(value: "Bike", child: Text("Bike")),
-                            DropdownMenuItem(value: "Scooter", child: Text("Scooter")),
-                          ],
-                          onChanged: (v) {
-                            setState(() {
-                              vehicleType = v!;
-                            });
-                          },
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        TextField(
-                          controller: vehicleModel,
-                          decoration: inputDecoration("Vehicle Model", Icons.build),
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        TextField(
-                          controller: vehicleNumber,
-                          decoration: inputDecoration("Vehicle Number", Icons.confirmation_number),
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        TextField(
-                          controller: notes,
-                          decoration: inputDecoration("Notes (optional)", Icons.notes),
-                        ),
-
-                        const SizedBox(height: 25),
-
-                        /// 🔥 SAVE BUTTON
-                        SizedBox(
-                          width: double.infinity,
-                          height: 55,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.orange,
-                              elevation: 6,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                            ),
-                            onPressed: saveProfile,
-                            child: const Text(
-                              "Save Profile",
-                              style: TextStyle(fontSize: 18),
-                            ),
-                          ),
-                        ),
-                      ],
+                  Text(
+                    "Enter your details",
+                    style: TextStyle(
+                      color:
+                      Colors.white70,
                     ),
                   ),
                 ],
               ),
             ),
-          ),
+
+            Expanded(
+              child:
+              SingleChildScrollView(
+                padding:
+                const EdgeInsets.all(20),
+
+                child: Container(
+
+                  padding:
+                  const EdgeInsets.all(20),
+
+                  decoration:
+                  BoxDecoration(
+                    color: Colors.white,
+                    borderRadius:
+                    BorderRadius.circular(20),
+                    boxShadow: const [
+                      BoxShadow(
+                        blurRadius: 10,
+                        color:
+                        Colors.black12,
+                      )
+                    ],
+                  ),
+
+                  child: Column(
+                    children: [
+
+                      TextField(
+                        controller: name,
+                        decoration:
+                        input(
+                          "Name",
+                          Icons.person,
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      TextField(
+                        controller: phone,
+                        enabled: false,
+                        decoration:
+                        input(
+                          "Phone",
+                          Icons.phone,
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      TextField(
+                        controller: email,
+                        decoration:
+                        input(
+                          "Email",
+                          Icons.email,
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      TextField(
+                        controller: city,
+                        decoration:
+                        input(
+                          "City",
+                          Icons.location_city,
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      DropdownButtonFormField(
+                        value: vehicleType,
+                        items: const [
+
+                          DropdownMenuItem(
+                            value: "Car",
+                            child: Text("Car"),
+                          ),
+
+                          DropdownMenuItem(
+                            value: "2W",
+                            child: Text("2 Wheeler"),
+                          ),
+
+                          DropdownMenuItem(
+                            value: "3W",
+                            child: Text("3 Wheeler"),
+                          ),
+
+                          DropdownMenuItem(
+                            value: "Bus",
+                            child: Text("Bus"),
+                          ),
+                        ],
+                        onChanged: (v) async {
+                          vehicleType = v!;
+                          await loadModels();
+                        },
+                        decoration:
+                        input(
+                          "Vehicle Type",
+                          Icons.directions_car,
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      TextField(
+                        controller:
+                        vehicleModel,
+                        decoration:
+                        input(
+                          "Vehicle Model",
+                          Icons.build,
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      TextField(
+                        controller:
+                        vehicleNumber,
+                        decoration:
+                        input(
+                          "Vehicle Number",
+                          Icons.confirmation_number,
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+
+                          onPressed:
+                          loading
+                              ? null
+                              : saveProfile,
+
+                          style:
+                          ElevatedButton
+                              .styleFrom(
+                            backgroundColor:
+                            const Color(
+                                0xFFF97316),
+                            elevation: 3,
+                            shape:
+                            RoundedRectangleBorder(
+                              borderRadius:
+                              BorderRadius.circular(
+                                  12),
+                            ),
+                          ),
+
+                          child:
+                          const Text(
+                            "Save Profile",
+                            style:
+                            TextStyle(
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

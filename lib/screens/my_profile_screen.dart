@@ -19,9 +19,12 @@ class _MyProfileScreenState
 
   bool editing = false;
 
+  // ================= LOAD =================
+
   Future<void> loadUser() async {
 
-    var q = await FirebaseFirestore.instance
+    var q = await FirebaseFirestore
+        .instance
         .collection("users")
         .where(
       "phone",
@@ -39,9 +42,12 @@ class _MyProfileScreenState
     setState(() {});
   }
 
+  // ================= SAVE =================
+
   Future<void> saveUser() async {
 
-    var q = await FirebaseFirestore.instance
+    var q = await FirebaseFirestore
+        .instance
         .collection("users")
         .where(
       "phone",
@@ -51,7 +57,8 @@ class _MyProfileScreenState
 
     if (q.docs.isNotEmpty) {
 
-      await FirebaseFirestore.instance
+      await FirebaseFirestore
+          .instance
           .collection("users")
           .doc(q.docs.first.id)
           .update({
@@ -76,10 +83,15 @@ class _MyProfileScreenState
     loadUser();
   }
 
+  // ================= BUILD =================
+
   @override
   Widget build(BuildContext context) {
 
     return Scaffold(
+
+      backgroundColor:
+      const Color(0xFFF4F5F7),
 
       appBar: AppBar(
         title: const Text("My Profile"),
@@ -87,138 +99,174 @@ class _MyProfileScreenState
       ),
 
       body: Padding(
-        padding: const EdgeInsets.all(15),
+        padding:
+        const EdgeInsets.all(12),
 
         child: Column(
 
           children: [
 
-            Card(
-              elevation: 3,
-              shape:
-              RoundedRectangleBorder(
+            /// PROFILE CARD
+
+            Container(
+
+              padding:
+              const EdgeInsets.all(16),
+
+              decoration: BoxDecoration(
+
+                color: Colors.white,
+
                 borderRadius:
-                BorderRadius.circular(12),
+                BorderRadius.circular(16),
+
+                boxShadow: const [
+                  BoxShadow(
+                    blurRadius: 8,
+                    color: Colors.black12,
+                  )
+                ],
+
               ),
 
-              child: Padding(
-                padding:
-                const EdgeInsets.all(15),
+              child: Column(
 
-                child: Column(
+                children: [
 
-                  children: [
-
-                    const Icon(
+                  const CircleAvatar(
+                    radius: 40,
+                    backgroundColor:
+                    Colors.orange,
+                    child: Icon(
                       Icons.person,
-                      size: 70,
-                      color: Colors.orange,
+                      size: 40,
+                      color: Colors.white,
                     ),
+                  ),
 
-                    const SizedBox(
-                        height: 10),
+                  const SizedBox(
+                      height: 10),
 
-                    if (!editing)
-
-                      Text(
-                        nameController.text,
-                        style:
-                        const TextStyle(
-                          fontSize: 18,
-                          fontWeight:
-                          FontWeight
-                              .bold,
-                        ),
-                      )
-
-                    else
-
-                      TextField(
-                        controller:
-                        nameController,
-                        decoration:
-                        const InputDecoration(
-                          labelText:
-                          "Name",
-                        ),
-                      ),
-
-                    const SizedBox(
-                        height: 5),
+                  if (!editing)
 
                     Text(
-                      Session.phone ?? "",
+                      nameController.text,
                       style:
                       const TextStyle(
-                        color: Colors.grey,
+                        fontSize: 18,
+                        fontWeight:
+                        FontWeight.bold,
+                      ),
+                    )
+
+                  else
+
+                    TextField(
+                      controller:
+                      nameController,
+                      decoration:
+                      const InputDecoration(
+                        labelText:
+                        "Name",
                       ),
                     ),
 
-                    const SizedBox(
-                        height: 10),
+                  const SizedBox(
+                      height: 5),
 
-                    if (!editing)
+                  Text(
+                    Session.phone,
+                    style:
+                    const TextStyle(
+                      color:
+                      Colors.grey,
+                    ),
+                  ),
 
+                  const SizedBox(
+                      height: 10),
+
+                  if (!editing)
+
+                    SizedBox(
+                      width:
+                      double.infinity,
+                      child:
                       ElevatedButton(
 
+                        style:
+                        ElevatedButton
+                            .styleFrom(
+                          backgroundColor:
+                          Colors.orange,
+                        ),
+
                         onPressed: () {
+
                           setState(() {
                             editing =
                             true;
                           });
+
                         },
 
                         child:
                         const Text(
                             "Edit Profile"),
-                      )
+                      ),
+                    )
 
-                    else
+                  else
 
-                      Row(
+                    Row(
 
-                        mainAxisAlignment:
-                        MainAxisAlignment
-                            .center,
+                      children: [
 
-                        children: [
-
+                        Expanded(
+                          child:
                           ElevatedButton(
+
                             onPressed:
                             saveUser,
+
                             child:
                             const Text(
                                 "Save"),
                           ),
+                        ),
 
-                          const SizedBox(
-                              width: 10),
+                        const SizedBox(
+                            width: 10),
 
-                          TextButton(
+                        Expanded(
+                          child:
+                          OutlinedButton(
+
                             onPressed: () {
-                              setState(() {
-                                editing =
-                                false;
-                                loadUser();
-                              });
+
+                              editing =
+                              false;
+
+                              loadUser();
+
                             },
+
                             child:
                             const Text(
                                 "Cancel"),
                           ),
+                        ),
 
-                        ],
+                      ],
+                    ),
 
-                      ),
-
-                  ],
-                ),
+                ],
               ),
             ),
 
             const SizedBox(height: 15),
 
-            /// VEHICLES
+            /// VEHICLES TITLE
 
             const Align(
               alignment:
@@ -235,11 +283,14 @@ class _MyProfileScreenState
 
             const SizedBox(height: 10),
 
+            /// VEHICLES LIST
+
             Expanded(
 
               child: StreamBuilder(
 
-                stream: FirebaseFirestore
+                stream:
+                FirebaseFirestore
                     .instance
                     .collection(
                     "vehicles")
@@ -268,7 +319,8 @@ class _MyProfileScreenState
                   if (docs.isEmpty) {
 
                     return const Center(
-                      child: Text(
+                      child:
+                      Text(
                           "No vehicles"),
                     );
                   }
@@ -285,35 +337,85 @@ class _MyProfileScreenState
                       docs[index]
                           .data();
 
-                      return Card(
+                      return Container(
 
-                        child: ListTile(
+                        margin:
+                        const EdgeInsets
+                            .only(
+                            bottom: 10),
 
-                          leading:
-                          const Icon(
-                            Icons
-                                .directions_car,
-                            color:
-                            Colors.orange,
-                          ),
+                        padding:
+                        const EdgeInsets
+                            .all(12),
 
-                          title: Text(
-                            data[
-                            "vehicleNumber"] ??
-                                "",
-                          ),
+                        decoration:
+                        BoxDecoration(
 
-                          subtitle: Text(
-                            data["type"] ??
-                                "",
-                          ),
+                          color:
+                          Colors.white,
+
+                          borderRadius:
+                          BorderRadius
+                              .circular(
+                              12),
+
+                          boxShadow: const [
+                            BoxShadow(
+                              blurRadius:
+                              6,
+                              color:
+                              Colors.black12,
+                            )
+                          ],
 
                         ),
 
+                        child: Row(
+
+                          children: [
+
+                            const Icon(
+                              Icons
+                                  .directions_car,
+                              color:
+                              Colors.orange,
+                            ),
+
+                            const SizedBox(
+                                width: 10),
+
+                            Expanded(
+
+                              child:
+                              Column(
+
+                                crossAxisAlignment:
+                                CrossAxisAlignment.start,
+
+                                children: [
+
+                                  Text(
+                                    data[
+                                    "vehicleNumber"],
+                                    style:
+                                    const TextStyle(
+                                      fontWeight:
+                                      FontWeight.bold,
+                                    ),
+                                  ),
+
+                                  Text(
+                                      "${data["category"]} - ${data["model"]}"),
+
+                                ],
+                              ),
+                            ),
+
+                          ],
+                        ),
                       );
 
                     },
-
                   );
 
                 },

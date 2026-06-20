@@ -15,7 +15,43 @@ class _AddVehicleScreenState
     extends State<AddVehicleScreen> {
 
   final number = TextEditingController();
-  final type = TextEditingController();
+
+  String category = "2W";
+  String model = "";
+
+  List<String> models = [];
+
+  @override
+  void initState() {
+    super.initState();
+    loadModels();
+  }
+
+  // ================= LOAD MODELS =================
+
+  Future<void> loadModels() async {
+
+    var data = await FirebaseFirestore
+        .instance
+        .collection("vehicle_models")
+        .where("category",
+        isEqualTo: category)
+        .get();
+
+    models.clear();
+
+    for (var d in data.docs) {
+      models.add(d["model"]);
+    }
+
+    if (models.isNotEmpty) {
+      model = models.first;
+    }
+
+    setState(() {});
+  }
+
+  // ================= ADD =================
 
   Future<void> addVehicle() async {
 
@@ -27,13 +63,15 @@ class _AddVehicleScreenState
 
       "phone": Session.phone,
       "vehicleNumber": number.text,
-      "type": type.text,
+      "category": category,
+      "model": model,
 
     });
 
     number.clear();
-    type.clear();
   }
+
+  // ================= DELETE =================
 
   Future<void> deleteVehicle(String id) async {
 
@@ -43,24 +81,115 @@ class _AddVehicleScreenState
         .delete();
   }
 
+  // ================= UI =================
+
   @override
   Widget build(BuildContext context) {
 
     return Scaffold(
 
+      backgroundColor:
+      const Color(0xFFF4F5F7),
+
       appBar: AppBar(
-        title: const Text("Add Vehicle"),
-        backgroundColor: Colors.orange,
+        title:
+        const Text("My Vehicles"),
+        backgroundColor:
+        Colors.orange,
       ),
 
       body: Padding(
-        padding: const EdgeInsets.all(20),
+        padding:
+        const EdgeInsets.all(16),
 
         child: Column(
 
           children: [
 
-            /// INPUT
+            /// CATEGORY
+
+            DropdownButtonFormField(
+
+              value: category,
+
+              decoration:
+              const InputDecoration(
+                labelText: "Category",
+                border:
+                OutlineInputBorder(),
+              ),
+
+              items: const [
+
+                DropdownMenuItem(
+                  value: "2W",
+                  child: Text(
+                      "2 Wheeler"),
+                ),
+
+                DropdownMenuItem(
+                  value: "Car",
+                  child: Text("Car"),
+                ),
+
+                DropdownMenuItem(
+                  value: "3W",
+                  child: Text(
+                      "3 Wheeler"),
+                ),
+
+                DropdownMenuItem(
+                  value: "Bus",
+                  child: Text("Bus"),
+                ),
+
+              ],
+
+              onChanged: (v) async {
+
+                category = v!;
+
+                await loadModels();
+              },
+            ),
+
+            const SizedBox(height: 10),
+
+            /// MODEL
+
+            DropdownButtonFormField(
+
+              value:
+              models.isEmpty
+                  ? null
+                  : model,
+
+              decoration:
+              const InputDecoration(
+                labelText: "Model",
+                border:
+                OutlineInputBorder(),
+              ),
+
+              items: models
+                  .map(
+                    (m) =>
+                    DropdownMenuItem(
+                      value: m,
+                      child:
+                      Text(m),
+                    ),
+              )
+                  .toList(),
+
+              onChanged: (v) {
+                model = v!;
+              },
+            ),
+
+            const SizedBox(height: 10),
+
+            /// NUMBER
 
             TextField(
               controller: number,
@@ -75,26 +204,30 @@ class _AddVehicleScreenState
 
             const SizedBox(height: 10),
 
-            TextField(
-              controller: type,
-              decoration:
-              const InputDecoration(
-                labelText:
-                "Vehicle Type",
-                border:
-                OutlineInputBorder(),
+            /// BUTTON
+
+            SizedBox(
+              width: double.infinity,
+              child:
+              ElevatedButton(
+
+                style:
+                ElevatedButton
+                    .styleFrom(
+                  backgroundColor:
+                  Colors.orange,
+                ),
+
+                onPressed:
+                addVehicle,
+
+                child:
+                const Text(
+                    "Add Vehicle"),
               ),
             ),
 
-            const SizedBox(height: 10),
-
-            ElevatedButton(
-              onPressed: addVehicle,
-              child:
-              const Text("Add"),
-            ),
-
-            const SizedBox(height: 20),
+            const SizedBox(height: 15),
 
             /// LIST
 
@@ -102,7 +235,8 @@ class _AddVehicleScreenState
 
               child: StreamBuilder(
 
-                stream: FirebaseFirestore
+                stream:
+                FirebaseFirestore
                     .instance
                     .collection(
                     "vehicles")
@@ -128,8 +262,10 @@ class _AddVehicleScreenState
                       snapshot.data!.docs;
 
                   if (docs.isEmpty) {
+
                     return const Center(
-                      child: Text(
+                      child:
+                      Text(
                           "No Vehicles"),
                     );
                   }
@@ -140,7 +276,8 @@ class _AddVehicleScreenState
                     docs.length,
 
                     itemBuilder:
-                        (context, index) {
+                        (context,
+                        index) {
 
                       var doc =
                       docs[index];
@@ -148,51 +285,109 @@ class _AddVehicleScreenState
                       var data =
                       doc.data();
 
-                      return Card(
+                      return Container(
 
-                        child: ListTile(
+                        margin:
+                        const EdgeInsets
+                            .only(
+                            bottom: 10),
 
-                          title: Text(
-                              data[
-                              "vehicleNumber"] ??
-                                  ""),
+                        padding:
+                        const EdgeInsets
+                            .all(12),
 
-                          subtitle: Text(
-                              data["type"] ??
-                                  ""),
+                        decoration:
+                        BoxDecoration(
 
-                          trailing:
-                          IconButton(
+                          color:
+                          Colors.white,
 
-                            icon:
-                            const Icon(
-                                Icons.delete,
-                                color:
-                                Colors.red),
+                          borderRadius:
+                          BorderRadius
+                              .circular(
+                              12),
 
-                            onPressed: () {
-                              deleteVehicle(
-                                  doc.id);
-                            },
-
-                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              blurRadius:
+                              6,
+                              color:
+                              Colors.black12,
+                            )
+                          ],
 
                         ),
 
+                        child: Row(
+
+                          children: [
+
+                            const Icon(
+                              Icons
+                                  .directions_car,
+                              color:
+                              Colors.orange,
+                            ),
+
+                            const SizedBox(
+                                width: 10),
+
+                            Expanded(
+
+                              child:
+                              Column(
+
+                                crossAxisAlignment:
+                                CrossAxisAlignment.start,
+
+                                children: [
+
+                                  Text(
+                                    data[
+                                    "vehicleNumber"],
+                                    style:
+                                    const TextStyle(
+                                      fontWeight:
+                                      FontWeight.bold,
+                                    ),
+                                  ),
+
+                                  Text(
+                                      "${data["category"]} - ${data["model"]}"),
+
+                                ],
+                              ),
+                            ),
+
+                            IconButton(
+
+                              icon:
+                              const Icon(
+                                Icons.delete,
+                                color:
+                                Colors.red,
+                              ),
+
+                              onPressed:
+                                  () {
+
+                                deleteVehicle(
+                                    doc.id);
+
+                              },
+
+                            ),
+
+                          ],
+                        ),
                       );
-
                     },
-
                   );
-
                 },
-
               ),
-
             ),
 
           ],
-
         ),
       ),
     );

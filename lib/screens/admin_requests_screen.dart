@@ -1,311 +1,382 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-class AdminRequestsScreen extends StatelessWidget {
-  const AdminRequestsScreen({super.key});
+class AdminRequestsScreen extends StatefulWidget {
+  final String? statusFilter;
 
-  Future<void> updateStatus(
-      String id,
-      String status,
-      String message,
-      ) async {
+  const AdminRequestsScreen({super.key, this.statusFilter});
+
+  @override
+  State<AdminRequestsScreen> createState() =>
+      _AdminRequestsScreenState();
+}
+
+class _AdminRequestsScreenState
+    extends State<AdminRequestsScreen> {
+
+  String selectedFilter = "all";
+  String searchText = "";
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.statusFilter != null) {
+      selectedFilter = widget.statusFilter!;
+    }
+  }
+
+  // ================= FILTER FUNCTION =================
+
+  List filterDocs(List docs) {
+    return docs.where((doc) {
+      var data = doc.data() as Map<String, dynamic>;
+
+      // STATUS FILTER
+      if (selectedFilter != "all" &&
+          data["status"] != selectedFilter) {
+        return false;
+      }
+
+      // SEARCH FILTER
+      String name =
+          data["name"]?.toString().toLowerCase() ?? "";
+      String vehicle =
+          data["vehicleNumber"]
+              ?.toString()
+              .toLowerCase() ?? "";
+
+      if (searchText.isNotEmpty) {
+        if (!name.contains(searchText) &&
+            !vehicle.contains(searchText)) {
+          return false;
+        }
+      }
+
+      return true;
+    }).toList();
+  }
+
+  // ================= UPDATE STATUS =================
+  Future<void> updateStatus(String id, String status) async {
+
+    // 🔥 GET BOOKING DATA FIRST
+    var doc = await FirebaseFirestore.instance
+        .collection("bookings")
+        .doc(id)
+        .get();
+
+    var data = doc.data() as Map<String, dynamic>;
+
+    String phone = data["phone"] ?? "";
+
+    // 🔥 UPDATE STATUS
     await FirebaseFirestore.instance
         .collection("bookings")
         .doc(id)
         .update({
       "status": status,
-      "message": message,
     });
+
+    // 🔔 ADD NOTIFICATION
+    String title = "";
+    String message = "";
+
+    if (status == "approved") {
+      title = "Booking Approved";
+      message = "Your booking has been approved";
+    } else if (status == "completed") {
+      title = "Service Completed";
+      message = "Your vehicle wash is completed";
+    }
+
+    if (title.isNotEmpty) {
+      await FirebaseFirestore.instance
+          .collection("notifications")
+          .add({
+        "phone": phone,
+        "title": title,
+        "message": message,
+        "time": Timestamp.now(),
+        "read": false,
+      });
+    }
   }
 
-  void messageDialog(
-      BuildContext context,
-      String id,
-      String status,
-      ) {
-    TextEditingController msg = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (c) {
-        return AlertDialog(
-          title: const Text("Message"),
-          content: TextField(
-            controller: msg,
-            decoration: const InputDecoration(
-              labelText: "Message for customer",
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: const Text("Cancel"),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                await updateStatus(
-                  id,
-                  status,
-                  msg.text,
-                );
-                Navigator.pop(context);
-              },
-              child: const Text("Save"),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void changeDialog(
-      BuildContext context,
-      String id,
-      String currentSlot,
-      String currentDate,
-      ) {
-    TextEditingController slot =
-    TextEditingController(text: currentSlot);
-
-    TextEditingController date =
-    TextEditingController(text: currentDate);
-
-    showDialog(
-      context: context,
-      builder: (c) {
-        return AlertDialog(
-          title: const Text("Change Slot / Date"),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: date,
-                decoration:
-                const InputDecoration(
-                  labelText: "Date",
-                ),
-              ),
-              TextField(
-                controller: slot,
-                decoration:
-                const InputDecoration(
-                  labelText: "Slot",
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: const Text("Cancel"),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                await FirebaseFirestore
-                    .instance
-                    .collection("bookings")
-                    .doc(id)
-                    .update({
-                  "date": date.text,
-                  "slot": slot.text,
-                  "status": "changed",
-                  "message":
-                  "Slot changed by admin",
-                });
-
-                Navigator.pop(context);
-              },
-              child: const Text("Save"),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Color statusColor(String s) {
-    if (s == "pending") return Colors.orange;
-    if (s == "approved") return Colors.green;
-    if (s == "waiting") return Colors.grey;
-    if (s == "rejected") return Colors.red;
-    if (s == "completed") return Colors.blue;
-    return Colors.black;
-  }
+  // ================= UI =================
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+
+      backgroundColor: Colors.grey[100],
+
       appBar: AppBar(
         title: const Text("Requests"),
+        backgroundColor: const Color(0xFF6D4C41),
+        elevation: 1,
       ),
-      body: StreamBuilder(
-        stream: FirebaseFirestore.instance
-            .collection("bookings")
-            .orderBy("time", descending: true)
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return const Center(
-              child:
-              CircularProgressIndicator(),
-            );
-          }
 
-          var docs = snapshot.data!.docs;
+      body: Column(
+        children: [
 
-          if (docs.isEmpty) {
-            return const Center(
-              child: Text("No requests"),
-            );
-          }
+          // ===== SEARCH =====
 
-          return ListView.builder(
-            itemCount: docs.length,
-            itemBuilder:
-                (context, index) {
-              var doc = docs[index];
-              var data = doc.data();
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: "Search name / vehicle",
+                prefixIcon: Icon(Icons.search),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius:
+                  BorderRadius.circular(12),
+                ),
+              ),
+              onChanged: (value) {
+                setState(() {
+                  searchText =
+                      value.toLowerCase();
+                });
+              },
+            ),
+          ),
 
-              return Card(
-                margin:
-                const EdgeInsets.all(10),
-                child: Padding(
-                  padding:
-                  const EdgeInsets.all(
-                      10),
-                  child: Column(
-                    crossAxisAlignment:
-                    CrossAxisAlignment
-                        .start,
-                    children: [
+          // ===== FILTER CHIPS =====
 
-                      Text(
-                        data["name"],
-                        style:
-                        const TextStyle(
-                          fontWeight:
-                          FontWeight
-                              .bold,
-                          fontSize: 16,
-                        ),
+          Row(
+            mainAxisAlignment:
+            MainAxisAlignment.center,
+            children: [
+
+              filterChip("all"),
+              SizedBox(width: 6),
+              filterChip("pending"),
+              SizedBox(width: 6),
+
+              filterChip("approved"),
+              SizedBox(width: 6),
+
+              filterChip("completed"),
+            ],
+          ),
+
+          SizedBox(height: 10),
+
+          // ===== LIST =====
+
+          Expanded(
+            child: StreamBuilder(
+              stream: FirebaseFirestore.instance
+                  .collection("bookings")
+                  .orderBy("time", descending: true)
+                  .snapshots(),
+
+              builder: (context, snapshot) {
+
+                if (!snapshot.hasData) {
+                  return const Center(
+                    child:
+                    CircularProgressIndicator(),
+                  );
+                }
+
+                var docs =
+                    snapshot.data!.docs;
+
+                var filteredDocs =
+                filterDocs(docs);
+
+                // EMPTY STATE
+
+                if (filteredDocs.isEmpty) {
+                  return Center(
+                    child: Text(
+                      "No bookings found",
+                      style: TextStyle(
+                        fontSize: 18,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  );
+                }
+
+                return ListView.builder(
+                  itemCount: filteredDocs.length,
+                  itemBuilder:
+                      (context, index) {
+
+                    var doc =
+                    filteredDocs[index];
+
+                    var data =
+                    doc.data()
+                    as Map<String, dynamic>;
+                    String status = data["status"] ?? "pending";
+                    String before =
+                        data["beforeImage"] ?? "";
+                    String after =
+                        data["afterImage"] ?? "";
+
+                    return Card(
+                      color: Colors.white,
+                      elevation: 3,
+                      margin:
+                      EdgeInsets.all(10),
+
+                      shape:
+                      RoundedRectangleBorder(
+                        borderRadius:
+                        BorderRadius.circular(
+                            12),
                       ),
 
-                      if (data["firstBooking"] ==
-                          true)
-                        const Text(
-                          "FIRST BOOKING ⚠",
-                          style:
-                          TextStyle(
-                            color:
-                            Colors.red,
-                            fontWeight:
-                            FontWeight
-                                .bold,
-                          ),
-                        ),
+                      child: Padding(
+                        padding:
+                        EdgeInsets.all(12),
 
-                      Text(
-                          "Vehicle: ${data["vehicleNumber"]}"),
+                        child: Column(
+                          crossAxisAlignment:
+                          CrossAxisAlignment
+                              .start,
 
-                      Text(
-                          "Service: ${data["service"]}"),
-
-                      Text(
-                          "Date: ${data["date"]}"),
-
-                      Text(
-                          "Slot: ${data["slot"]}"),
-
-                      Text(
-                        "Status: ${data["status"]}",
-                        style:
-                        TextStyle(
-                          color: statusColor(
-                              data["status"]),
-                          fontWeight:
-                          FontWeight
-                              .bold,
-                        ),
-                      ),
-
-                      Text(
-                          "Message: ${data["message"] ?? ""}"),
-
-                      const SizedBox(
-                          height: 10),
-
-                      if (data["status"] !=
-                          "waiting")
-                        Wrap(
-                          spacing: 5,
                           children: [
 
-                            ElevatedButton(
-                              onPressed: () {
-                                messageDialog(
-                                  context,
-                                  doc.id,
-                                  "approved",
-                                );
-                              },
-                              child:
-                              const Text(
-                                  "Accept"),
+                            Text(
+                              data["name"] ?? "",
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight:
+                                FontWeight.bold,
+                              ),
                             ),
 
-                            ElevatedButton(
-                              onPressed: () {
-                                messageDialog(
-                                  context,
-                                  doc.id,
-                                  "rejected",
-                                );
-                              },
-                              child:
-                              const Text(
-                                  "Reject"),
+                            SizedBox(height: 4),
+
+                            Text(
+                                "Vehicle: ${data["vehicleNumber"] ?? ""}"),
+
+                            SizedBox(height: 6),
+
+                            Text("Service: ${data["service"] ?? ""}"),
+                            Text("Price: ₹${data["price"] ?? ""}"),
+                            Text("Slot: ${data["slot"] ?? ""}"),
+
+                            SizedBox(height: 4),
+
+                            Text(
+                              "Date: ${data["date"] != null ? DateTime.parse(data["date"]).toString().split(" ")[0] : ""}",
+                            ),
+                            Text(
+                              "Status: ${data["status"] ?? ""}",
+                              style: TextStyle(
+                                color: Colors.orange,
+                              ),
                             ),
 
-                            ElevatedButton(
-                              onPressed: () {
-                                messageDialog(
-                                  context,
-                                  doc.id,
-                                  "completed",
-                                );
-                              },
-                              child:
-                              const Text(
-                                  "Done"),
-                            ),
+                            SizedBox(height: 8),
 
-                            ElevatedButton(
-                              onPressed: () {
-                                changeDialog(
-                                  context,
-                                  doc.id,
-                                  data["slot"],
-                                  data["date"],
-                                );
-                              },
-                              child:
-                              const Text(
-                                  "Change"),
+                            if (before.isNotEmpty)
+                              Image.network(
+                                  before,
+                                  height: 100),
+
+                            if (after.isNotEmpty)
+                              Image.network(
+                                  after,
+                                  height: 100),
+
+                            SizedBox(height: 10),
+
+                            // ===== BUTTONS =====
+
+                            if (status != "completed")
+                              Row(
+                                children: [
+                                Expanded(
+                                  child: ElevatedButton(
+                                    style:
+                                    ElevatedButton
+                                        .styleFrom(
+                                      backgroundColor:
+                                      Color(
+                                          0xFF6D4C41),
+                                    ),
+                        onPressed: status == "pending"
+                        ? () async {
+
+                        await updateStatus(doc.id, "approved");
+
+                        setState(() {
+                        selectedFilter = "approved"; // ✅ move to approved tab
+                        });
+
+                        }
+                            : null,
+                                    child:
+                                    Text("Accept"),
+                                  ),
+                                ),
+
+                                SizedBox(width: 6),
+
+                                Expanded(
+                                  child: ElevatedButton(
+                                    style:
+                                    ElevatedButton
+                                        .styleFrom(
+                                      backgroundColor:
+                                      Color(
+                                          0xFF6D4C41),
+                                    ),
+                                    onPressed: status == "approved"
+                                        ? () async {
+
+                                      await updateStatus(doc.id, "completed");
+
+
+                                    }
+                                        : null,
+                                    child:
+                                    Text("Done"),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          );
-        },
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
+    );
+  }
+
+  // ================= CHIP =================
+
+  Widget filterChip(String label) {
+    bool selected = selectedFilter == label;
+
+    return ChoiceChip(
+      label: Text(label.toUpperCase()),
+      selected: selected,
+      selectedColor: Color(0xFF6D4C41),
+      labelStyle: TextStyle(
+        color:
+        selected ? Colors.white : Colors.black,
+      ),
+      onSelected: (_) {
+        setState(() {
+          selectedFilter = label;
+        });
+      },
     );
   }
 }

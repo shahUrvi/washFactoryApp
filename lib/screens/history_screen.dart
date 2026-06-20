@@ -13,7 +13,7 @@ class HistoryScreen extends StatelessWidget {
       case "pending":
         return Colors.orange;
 
-      case "approved":   // fixed
+      case "approved":
         return Colors.blue;
 
       case "completed":
@@ -28,14 +28,12 @@ class HistoryScreen extends StatelessWidget {
       case "cancelled":
         return Colors.grey;
 
-      case "waiting":   // added
+      case "waiting":
         return Colors.black54;
 
       default:
         return Colors.black;
-
     }
-
   }
 
   Future<void> cancelBooking(String id) async {
@@ -57,8 +55,10 @@ class HistoryScreen extends StatelessWidget {
 
     return Scaffold(
 
+      backgroundColor: const Color(0xFFF4F5F7),
+
       appBar: AppBar(
-        title: const Text("History"),
+        title: const Text("Service History"),
         backgroundColor: Colors.orange,
       ),
 
@@ -87,13 +87,37 @@ class HistoryScreen extends StatelessWidget {
               snapshot.data!.docs;
 
           if (docs.isEmpty) {
+
             return const Center(
-              child: Text(
-                  "No history"),
+              child: Column(
+                mainAxisAlignment:
+                MainAxisAlignment.center,
+                children: [
+
+                  Icon(
+                    Icons.history,
+                    size: 60,
+                    color: Colors.grey,
+                  ),
+
+                  SizedBox(height: 10),
+
+                  Text(
+                    "No booking yet",
+                    style: TextStyle(
+                      fontSize: 16,
+                    ),
+                  )
+
+                ],
+              ),
             );
           }
 
           return ListView.builder(
+
+            padding:
+            const EdgeInsets.all(10),
 
             itemCount: docs.length,
 
@@ -112,127 +136,209 @@ class HistoryScreen extends StatelessWidget {
               String message =
                   data["message"] ?? "";
 
-              return Card(
+              String before =
+                  data["beforeImage"] ?? "";
+
+              String after =
+                  data["afterImage"] ?? "";
+
+              int rating =
+                  data["rating"] ?? 0;
+
+              String review =
+                  data["review"] ?? "";
+
+              return Container(
 
                 margin:
-                const EdgeInsets.all(10),
+                const EdgeInsets.only(
+                    bottom: 12),
 
-                child: Padding(
-                  padding:
-                  const EdgeInsets.all(10),
+                padding:
+                const EdgeInsets.all(12),
 
-                  child: Column(
+                decoration: BoxDecoration(
 
-                    crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                  color: Colors.white,
 
-                    children: [
+                  borderRadius:
+                  BorderRadius.circular(12),
 
-                      Text(
-                        data["vehicleNumber"] ?? "",
+                  boxShadow: const [
+                    BoxShadow(
+                      blurRadius: 8,
+                      color:
+                      Colors.black12,
+                    )
+                  ],
+
+                ),
+
+                child: Column(
+
+                  crossAxisAlignment:
+                  CrossAxisAlignment.start,
+
+                  children: [
+
+                    Text(
+                      data["vehicleNumber"] ?? "",
+                      style:
+                      const TextStyle(
+                        fontWeight:
+                        FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+
+                    const SizedBox(height: 6),
+
+                    Text(
+                        "Service: ${data["service"] ?? ""}"),
+
+                    Text(
+                        "Price: ₹${data["price"] ?? ""}"),
+
+                    Text(
+                        "Date: ${data["date"] ?? ""}"),
+
+                    Text(
+                        "Slot: ${data["slot"] ?? ""}"),
+
+                    const SizedBox(height: 6),
+
+                    Container(
+                      padding:
+                      const EdgeInsets
+                          .symmetric(
+                          horizontal: 10,
+                          vertical: 4),
+
+                      decoration:
+                      BoxDecoration(
+
+                        color:
+                        getColor(
+                            status),
+
+                        borderRadius:
+                        BorderRadius.circular(
+                            20),
+
+                      ),
+
+                      child: Text(
+                        status.toUpperCase(),
                         style:
                         const TextStyle(
+                          color:
+                          Colors.white,
+                          fontSize: 12,
                           fontWeight:
                           FontWeight.bold,
-                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    if (before.isNotEmpty ||
+                        after.isNotEmpty)
+
+                      Row(
+                        children: [
+
+                          if (before.isNotEmpty)
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  const Text("Before"),
+                                  Image.network(
+                                    before,
+                                    height: 120,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                          if (after.isNotEmpty)
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  const Text("After"),
+                                  Image.network(
+                                    after,
+                                    height: 120,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+
+                    const SizedBox(height: 8),
+
+                    if (rating > 0)
+
+                      Row(
+                        children: List.generate(
+                          rating,
+                              (i) => const Icon(
+                            Icons.star,
+                            color: Colors.orange,
+                            size: 18,
+                          ),
                         ),
                       ),
 
-                      const SizedBox(
-                          height: 5),
+                    if (review.isNotEmpty)
 
                       Text(
-                          "Service: ${data["service"] ?? ""}"),
+                        review,
+                        style:
+                        const TextStyle(
+                          fontSize: 13,
+                        ),
+                      ),
 
-                      Text(
-                          "Price: ₹${data["price"] ?? ""}"),
+                    const SizedBox(height: 8),
 
-                      Text(
-                          "Date: ${data["date"] ?? ""}"),
-
-                      Text(
-                          "Slot: ${data["slot"] ?? ""}"),
-
-                      const SizedBox(
-                          height: 5),
+                    if (message.isNotEmpty)
 
                       Container(
-
+                        width:
+                        double.infinity,
                         padding:
-                        const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4),
-
+                        const EdgeInsets
+                            .all(8),
                         decoration:
                         BoxDecoration(
-
-                          color:
-                          getColor(
-                              status),
-
+                          color: Colors.grey
+                              .shade200,
                           borderRadius:
-                          BorderRadius.circular(
-                              6),
-
+                          BorderRadius
+                              .circular(
+                              8),
                         ),
-
                         child: Text(
-                          status,
+                          message,
                           style:
                           const TextStyle(
-                            color:
-                            Colors.white,
+                            fontSize: 13,
                           ),
                         ),
-
                       ),
 
-                      const SizedBox(
-                          height: 6),
+                    const SizedBox(height: 8),
 
-                      if (message
-                          .isNotEmpty)
+                    if (status == "pending" ||
+                        status == "approved")
 
-                        Container(
-
-                          width:
-                          double.infinity,
-
-                          padding:
-                          const EdgeInsets
-                              .all(8),
-
-                          decoration:
-                          BoxDecoration(
-
-                            color:
-                            Colors.black12,
-
-                            borderRadius:
-                            BorderRadius
-                                .circular(
-                                6),
-
-                          ),
-
-                          child: Text(
-                            message,
-                            style:
-                            const TextStyle(
-                              fontSize: 13,
-                            ),
-                          ),
-
-                        ),
-
-                      const SizedBox(
-                          height: 8),
-
-                      /// fixed here
-
-                      if (status == "pending" ||
-                          status == "approved")
-
+                      SizedBox(
+                        width: double.infinity,
+                        child:
                         ElevatedButton(
 
                           style:
@@ -250,20 +356,16 @@ class HistoryScreen extends StatelessWidget {
                           child:
                           const Text(
                               "Cancel Booking"),
+                        ),
+                      )
 
-                        )
-
-                    ],
-                  ),
+                  ],
                 ),
               );
-
             },
           );
-
         },
       ),
-
     );
   }
 }

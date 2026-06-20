@@ -1,10 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'login_screen.dart';
-import 'home_screen.dart';
-import 'admin_home_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -13,70 +10,64 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
 
-  bool zoom = false;
+  late AnimationController controller;
+  late Animation<double> scale;
 
   @override
   void initState() {
     super.initState();
-    checkLogin();
+    requestPermission();
+    controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+
+    scale = Tween(begin: 0.8, end: 1.0).animate(
+      CurvedAnimation(
+        parent: controller,
+        curve: Curves.easeOut,
+      ),
+    );
+
+    controller.forward();
+
+    goNext();
   }
 
-  // ✅ CHECK SAVED LOGIN
-
-  void checkLogin() async {
+  Future<void> goNext() async {
 
     await Future.delayed(const Duration(seconds: 2));
 
-    SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
 
-    String? phone = prefs.getString("phone");
-    String? role = prefs.getString("role");
-
-    if (phone == null) {
-
-      // NOT LOGGED IN
-
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const LoginScreen(),
-        ),
-      );
-
-    } else {
-
-      // LOGGED IN
-
-      if (role == "admin") {
-
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const AdminHomeScreen(),
-          ),
-        );
-
-      } else {
-
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const HomeScreen(),
-          ),
-        );
-
-      }
-
-    }
-
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const LoginScreen(),
+      ),
+    );
   }
+  Future<void> requestPermission() async {
 
-  void toggleZoom() {
-    setState(() {
-      zoom = !zoom;
-    });
+    FirebaseMessaging messaging =
+        FirebaseMessaging.instance;
+
+    NotificationSettings settings =
+    await messaging.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
+    print("Permission: ${settings.authorizationStatus}");
+  }
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -84,21 +75,64 @@ class _SplashScreenState extends State<SplashScreen> {
 
     return Scaffold(
 
-      backgroundColor: const Color(0xFFFFE0B2),
+      body: Container(
 
-      body: Center(
+        width: double.infinity,
+        height: double.infinity,
 
-        child: GestureDetector(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Color(0xFFFFEDD5),
+              Color(0xFFF97316),
+            ],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
 
-          onTap: toggleZoom,
+        child: Center(
 
-          child: AnimatedScale(
-            duration: const Duration(milliseconds: 200),
-            scale: zoom ? 1.25 : 1,
+          child: ScaleTransition(
 
-            child: Image.asset(
-              "assets/logo.png",
-              width: MediaQuery.of(context).size.width * 0.75,
+            scale: scale,
+
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+
+                Image.asset(
+                  "assets/logo.png",
+                  width: 160,
+                ),
+
+                const SizedBox(height: 20),
+
+                const Text(
+                  "Wash Factory",
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                const Text(
+                  "Smart Cleaning Service",
+                  style: TextStyle(
+                    color: Colors.white70,
+                  ),
+                ),
+
+                const SizedBox(height: 30),
+
+                const CircularProgressIndicator(
+                  color: Colors.white,
+                ),
+
+              ],
             ),
           ),
         ),
